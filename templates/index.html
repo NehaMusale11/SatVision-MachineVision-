@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Remote Sensing Image Classification — Classify satellite imagery into land-use categories using deep learning with Grad-CAM explainability.">
+    <title>🛰️ SatVision — Remote Sensing Image Classification</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="bg-animation">
+        <div class="stars"></div>
+        <div class="stars2"></div>
+        <div class="stars3"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-brand">
+            <span class="nav-icon">🛰️</span>
+            <span class="nav-title">SatVision</span>
+        </div>
+        <div class="nav-links">
+            <a href="#upload-section" class="nav-link">Classify</a>
+            <a href="#classes-section" class="nav-link">Classes</a>
+            <a href="#about-section" class="nav-link">About</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="hero" id="hero">
+        <div class="hero-content">
+            <div class="hero-badge">🌍 Deep Learning · Sentinel-2 · EuroSAT</div>
+            <h1 class="hero-title">
+                Remote Sensing
+                <span class="gradient-text">Image Classification</span>
+            </h1>
+            <p class="hero-subtitle">
+                Classify land-use patterns from satellite imagery using a fine-tuned ResNet50 model. 
+                Upload any aerial or satellite image and get instant predictions with AI-powered visual explanations.
+            </p>
+            <a href="#upload-section" class="hero-cta">
+                <span>Start Classifying</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M7 17L17 7M17 7H7M17 7V17"/>
+                </svg>
+            </a>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-card">
+                <span class="stat-number">10</span>
+                <span class="stat-label">Land-Use Classes</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">27K</span>
+                <span class="stat-label">Training Images</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number">ResNet50</span>
+                <span class="stat-label">Architecture</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Upload Section -->
+    <section class="section" id="upload-section">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Upload & Classify</h2>
+                <p class="section-desc">Drop a satellite or aerial image to classify its land-use pattern</p>
+            </div>
+
+            <div class="upload-wrapper">
+                <!-- Sample Gallery -->
+                <div class="samples-gallery">
+                    <div class="samples-header">
+                        <span class="samples-title">⚡ Try Preset Dataset Samples:</span>
+                        <span class="samples-hint">Click any satellite tile below to classify instantly</span>
+                    </div>
+                    <div class="samples-grid">
+                        {% for name in class_names %}
+                        <div class="sample-chip" data-sample="{{ name }}" title="Classify {{ name }} sample">
+                            <img src="{{ url_for('static', filename='samples/' + name.lower() + '.jpg') }}" alt="{{ name }}">
+                            <span class="sample-chip-icon">{{ class_icons[name] }}</span>
+                            <span class="sample-chip-name">{{ name }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="upload-divider">
+                    <span>OR UPLOAD YOUR OWN IMAGE</span>
+                </div>
+
+                <!-- Upload Zone -->
+
+                <div class="upload-zone" id="upload-zone">
+                    <div class="upload-zone-content" id="upload-content">
+                        <div class="upload-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                        </div>
+                        <p class="upload-text">Drag & drop your satellite image here</p>
+                        <p class="upload-subtext">or click to browse</p>
+                        <p class="upload-formats">Supports: PNG, JPG, TIFF, BMP, WebP (max 16MB)</p>
+                    </div>
+                    <!-- Image Preview (hidden initially) -->
+                    <div class="upload-preview" id="upload-preview" style="display: none;">
+                        <img id="preview-image" src="" alt="Preview">
+                        <button class="preview-clear" id="clear-preview" title="Remove image">✕</button>
+                    </div>
+                    <input type="file" id="file-input" accept="image/*" hidden>
+                </div>
+
+                <!-- Classify Button -->
+                <button class="classify-btn" id="classify-btn" disabled>
+                    <span class="btn-text">Classify Image</span>
+                    <div class="btn-loader" style="display: none;">
+                        <div class="spinner"></div>
+                        <span>Analyzing...</span>
+                    </div>
+                </button>
+
+                {% if not model_loaded %}
+                <div class="model-warning">
+                    <span>⚠️</span>
+                    <p>No trained model found. Run <code>python train_model.py</code> to train the model first.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Section (hidden initially) -->
+    <section class="section results-section" id="results-section" style="display: none;">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Classification Results</h2>
+                <p class="section-desc" id="results-subtitle"></p>
+            </div>
+
+            <div class="results-grid">
+                <!-- Top Prediction Card -->
+                <div class="result-card top-prediction" id="top-prediction">
+                    <div class="result-card-header">
+                        <span class="result-badge">Top Prediction</span>
+                    </div>
+                    <div class="top-pred-content">
+                        <span class="top-pred-icon" id="top-pred-icon">🌍</span>
+                        <h3 class="top-pred-class" id="top-pred-class">—</h3>
+                        <div class="top-pred-confidence">
+                            <div class="confidence-ring" id="confidence-ring">
+                                <svg viewBox="0 0 120 120">
+                                    <circle cx="60" cy="60" r="54" class="ring-bg"/>
+                                    <circle cx="60" cy="60" r="54" class="ring-fill" id="ring-fill"/>
+                                </svg>
+                                <span class="ring-value" id="ring-value">0%</span>
+                            </div>
+                        </div>
+                        <p class="top-pred-desc" id="top-pred-desc">—</p>
+                    </div>
+                </div>
+
+                <!-- Image Comparison -->
+                <div class="result-card image-comparison">
+                    <div class="result-card-header">
+                        <span class="result-badge">Visual Analysis</span>
+                    </div>
+                    <div class="comparison-wrapper">
+                        <div class="comparison-item">
+                            <span class="comparison-label">Original Image</span>
+                            <img id="result-original" src="" alt="Original">
+                        </div>
+                        <div class="comparison-divider">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M5 12h14M12 5l7 7-7 7"/>
+                            </svg>
+                        </div>
+                        <div class="comparison-item">
+                            <span class="comparison-label">Grad-CAM Heatmap</span>
+                            <img id="result-gradcam" src="" alt="Grad-CAM">
+                        </div>
+                    </div>
+                    <p class="gradcam-info">
+                        <span>🔍</span> The heatmap shows which regions the AI focuses on to make its prediction.
+                        Warmer colors (red/yellow) indicate higher importance.
+                    </p>
+                </div>
+
+                <!-- All Predictions -->
+                <div class="result-card all-predictions">
+                    <div class="result-card-header">
+                        <span class="result-badge">All Classes</span>
+                    </div>
+                    <div class="predictions-list" id="predictions-list">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Classes Section -->
+    <section class="section" id="classes-section">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Land-Use Classes</h2>
+                <p class="section-desc">The model recognizes 10 distinct land-use categories from Sentinel-2 satellite imagery</p>
+            </div>
+
+            <div class="classes-grid">
+                {% for name in class_names %}
+                <div class="class-card" data-class="{{ name }}">
+                    <span class="class-icon">{{ class_icons[name] }}</span>
+                    <h3 class="class-name">{{ name }}</h3>
+                    <p class="class-desc">{{ class_descriptions[name] }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="section" id="about-section">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">About This Project</h2>
+                <p class="section-desc">End-to-end deep learning pipeline for satellite image analysis</p>
+            </div>
+
+            <div class="about-grid">
+                <div class="about-card">
+                    <div class="about-icon">📡</div>
+                    <h3>EuroSAT Dataset</h3>
+                    <p>27,000 geo-referenced Sentinel-2 satellite images across 10 land-use classes, originally captured at 10m spatial resolution.</p>
+                </div>
+                <div class="about-card">
+                    <div class="about-icon">🧠</div>
+                    <h3>Transfer Learning</h3>
+                    <p>ResNet50 pre-trained on ImageNet, fine-tuned with a two-phase strategy: frozen base training followed by selective layer unfreezing.</p>
+                </div>
+                <div class="about-card">
+                    <div class="about-icon">🔍</div>
+                    <h3>Grad-CAM Explainability</h3>
+                    <p>Gradient-weighted Class Activation Mapping provides visual explanations by highlighting the image regions most important for each prediction.</p>
+                </div>
+                <div class="about-card">
+                    <div class="about-icon">📊</div>
+                    <h3>Data Augmentation</h3>
+                    <p>Random flips, rotations, brightness and contrast adjustments help the model generalize to diverse satellite imagery conditions.</p>
+                </div>
+            </div>
+
+            <div class="tech-stack">
+                <h3>Technology Stack</h3>
+                <div class="tech-badges">
+                    <span class="tech-badge">TensorFlow</span>
+                    <span class="tech-badge">Keras</span>
+                    <span class="tech-badge">ResNet50</span>
+                    <span class="tech-badge">Flask</span>
+                    <span class="tech-badge">Python</span>
+                    <span class="tech-badge">Grad-CAM</span>
+                    <span class="tech-badge">NumPy</span>
+                    <span class="tech-badge">scikit-learn</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <p>🛰️ SatVision — Remote Sensing Image Classification</p>
+                <p class="footer-sub">Built with TensorFlow & Flask · EuroSAT Dataset · MLT PBL Project</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

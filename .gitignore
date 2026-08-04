@@ -1,0 +1,22 @@
+# Python & Environment
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+.env
+.DS_Store
+
+# Large datasets & Model files (exceed GitHub recommended file limits)
+data/EuroSAT_RGB/
+data/*.zip
+*.keras
+*.h5
+*.pth
+*.pt
+
+# Uploaded temporary files
+uploads/*
+!uploads/.gitkeep
